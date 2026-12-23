@@ -16,6 +16,15 @@ import { OrdersView } from './components/OrdersView.tsx';
 import { InventoryView } from './components/InventoryView.tsx';
 import { BagDrawer } from './components/BagDrawer.tsx';
 import { ProductModal } from './components/ProductModal.tsx';
+import {
+  createOrder as createOrderRequest,
+  createProduct as createProductRequest,
+  deleteProduct as deleteProductRequest,
+  listOrders,
+  listProducts,
+  updateOrderStatus as updateOrderStatusRequest,
+  updateProduct as updateProductRequest,
+} from './lib/storeClient.ts';
 
 const CART_STORAGE_KEY = 'fieldstone_market_bag_v1';
 
@@ -75,10 +84,8 @@ export default function App() {
   const fetchProducts = useCallback(async () => {
     try {
       setProductsError(null);
-      const res = await fetch('/api/products');
-      if (!res.ok) throw new Error('Unable to load groceries right now.');
-      const data = (await res.json()) as { products: Product[] };
-      setProducts(data.products);
+      const items = await listProducts();
+      setProducts(items);
     } catch (err) {
       setProductsError(err instanceof Error ? err.message : 'Unable to load groceries.');
     } finally {
@@ -89,10 +96,8 @@ export default function App() {
   const fetchOrders = useCallback(async () => {
     try {
       setOrdersError(null);
-      const res = await fetch('/api/orders');
-      if (!res.ok) throw new Error('Unable to load order history right now.');
-      const data = (await res.json()) as { orders: Order[] };
-      setOrders(data.orders);
+      const items = await listOrders();
+      setOrders(items);
     } catch (err) {
       setOrdersError(err instanceof Error ? err.message : 'Unable to load orders.');
     } finally {
@@ -191,22 +196,12 @@ export default function App() {
     paymentMethod: PaymentMethod;
     promoCode?: string;
   }): Promise<Order> => {
-    const res = await fetch('/api/orders', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        ...payload,
-        items: cart,
-      }),
+    const data = await createOrderRequest({
+      ...payload,
+      items: cart,
     });
-    const data = (await res.json()) as { order?: Order; products?: Product[]; error?: string };
-    if (!res.ok || !data.order) {
-      throw new Error(data.error || 'Could not place order.');
-    }
-    if (data.products) {
-      setProducts(data.products);
-    }
-    setOrders((prev) => [data.order!, ...prev]);
+    setProducts(data.products);
+    setOrders((prev) => [data.order, ...prev]);
     setCart([]);
     showNotice(`Order ${data.order.id} confirmed`);
     return data.order;
@@ -240,19 +235,14 @@ export default function App() {
   };
 
   const handleUpdateOrderStatus = async (orderId: string, status: OrderStatus) => {
-    const res = await fetch(`/api/orders/${encodeURIComponent(orderId)}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ status }),
-    });
-    const data = (await res.json()) as { order?: Order; products?: Product[]; error?: string };
-    if (!res.ok || !data.order) {
-      showNotice(data.error || 'Could not update order status.');
-      return;
+    try {
+      const data = await updateOrderStatusRequest(orderId, status);
+      setOrders((prev) => prev.map((o) => (o.id === orderId ? data.order : o)));
+      setProducts(data.products);
+      showNotice(`Order ${orderId} updated to ${status}`);
+    } catch (err) {
+      showNotice(err instanceof Error ? err.message : 'Could not update order status.');
     }
-    setOrders((prev) => prev.map((o) => (o.id === orderId ? data.order! : o)));
-    if (data.products) setProducts(data.products);
-    showNotice(`Order ${orderId} updated to ${status}`);
   };
 
   const handleCreateProduct = async (input: {
@@ -264,46 +254,33 @@ export default function App() {
     origin: string;
     description: string;
   }) => {
-    const res = await fetch('/api/products', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(input),
-    });
-    const data = (await res.json()) as { product?: Product; error?: string };
-    if (!res.ok || !data.product) {
-      throw new Error(data.error || 'Unable to add product.');
-    }
-    setProducts((prev) => [...prev, data.product!]);
-    showNotice(`Added ${data.product.name} to catalog`);
+    const product = await createProductRequest(input);
+    setProducts((prev) => [...prev, product]);
+    showNotice(`Added ${product.name} to catalog`);
   };
 
   const handleUpdateProduct = async (
     id: string,
     patch: Partial<Pick<Product, 'price' | 'stock'>>,
   ) => {
-    const res = await fetch(`/api/products/${encodeURIComponent(id)}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(patch),
-    });
-    const data = (await res.json()) as { product?: Product; error?: string };
-    if (!res.ok || !data.product) {
-      showNotice(data.error || 'Unable to update item.');
-      return;
+    try {
+      const product = await updateProductRequest(id, patch);
+      setProducts((prev) => prev.map((p) => (p.id === id ? product : p)));
+      showNotice(`Updated ${product.name}`);
+    } catch (err) {
+      showNotice(err instanceof Error ? err.message : 'Unable to update item.');
     }
-    setProducts((prev) => prev.map((p) => (p.id === id ? data.product! : p)));
-    showNotice(`Updated ${data.product.name}`);
   };
 
   const handleDeleteProduct = async (id: string) => {
-    const res = await fetch(`/api/products/${encodeURIComponent(id)}`, { method: 'DELETE' });
-    if (!res.ok) {
+    try {
+      await deleteProductRequest(id);
+      setProducts((prev) => prev.filter((p) => p.id !== id));
+      setCart((prev) => prev.filter((entry) => entry.productId !== id));
+      showNotice('Item removed from catalog');
+    } catch {
       showNotice('Unable to delete item.');
-      return;
     }
-    setProducts((prev) => prev.filter((p) => p.id !== id));
-    setCart((prev) => prev.filter((entry) => entry.productId !== id));
-    showNotice('Item removed from catalog');
   };
 
   return (

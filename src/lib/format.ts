@@ -1,14 +1,45 @@
-import type { GroceryCategory, OrderStatus } from '../types.ts';
+import heroMarketCrate from '../assets/images/hero_market_crate_1797959177642.jpg';
+import honeycrispApples from '../assets/images/product_honeycrisp_apples_1797959178122.jpg';
+import sourdoughLoaf from '../assets/images/product_sourdough_loaf_1797959178365.jpg';
+import farmEggs from '../assets/images/product_farm_eggs_1797959178378.jpg';
+import oliveOil from '../assets/images/product_olive_oil_1797959178478.jpg';
+import orangeJuice from '../assets/images/product_orange_juice_1797959176928.jpg';
+import type { GroceryCategory, OrderStatus, Product } from '../types.ts';
 
-export const HERO_IMAGE_URL = '/src/assets/images/hero_market_crate_1797959177642.jpg';
+export const HERO_IMAGE_URL = heroMarketCrate;
 
 export const CATEGORY_IMAGES: Record<GroceryCategory, string> = {
-  Produce: '/src/assets/images/product_honeycrisp_apples_1797959178122.jpg',
-  Bakery: '/src/assets/images/product_sourdough_loaf_1797959178365.jpg',
-  'Dairy & Eggs': '/src/assets/images/product_farm_eggs_1797959178378.jpg',
-  Pantry: '/src/assets/images/product_olive_oil_1797959178478.jpg',
-  Beverages: '/src/assets/images/product_orange_juice_1797959176928.jpg',
+  Produce: honeycrispApples,
+  Bakery: sourdoughLoaf,
+  'Dairy & Eggs': farmEggs,
+  Pantry: oliveOil,
+  Beverages: orangeJuice,
 };
+
+const PRODUCT_IMAGE_BY_ID: Record<string, string> = {
+  'prod-honeycrisp-apples': honeycrispApples,
+  'prod-country-sourdough': sourdoughLoaf,
+  'prod-pasture-eggs': farmEggs,
+  'prod-olive-oil': oliveOil,
+  'prod-valencia-oj': orangeJuice,
+};
+
+const BUNDLED_IMAGE_BY_PATH: Record<string, string> = {
+  '/src/assets/images/hero_market_crate_1797959177642.jpg': heroMarketCrate,
+  '/src/assets/images/product_honeycrisp_apples_1797959178122.jpg': honeycrispApples,
+  '/src/assets/images/product_sourdough_loaf_1797959178365.jpg': sourdoughLoaf,
+  '/src/assets/images/product_farm_eggs_1797959178378.jpg': farmEggs,
+  '/src/assets/images/product_olive_oil_1797959178478.jpg': oliveOil,
+  '/src/assets/images/product_orange_juice_1797959176928.jpg': orangeJuice,
+};
+
+export function resolveProductImage(product: Product): string | undefined {
+  if (PRODUCT_IMAGE_BY_ID[product.id]) return PRODUCT_IMAGE_BY_ID[product.id];
+  if (product.imageUrl && BUNDLED_IMAGE_BY_PATH[product.imageUrl]) {
+    return BUNDLED_IMAGE_BY_PATH[product.imageUrl];
+  }
+  return product.imageUrl;
+}
 
 export const CATEGORY_DESCRIPTIONS: Record<GroceryCategory, string> = {
   Produce: 'Orchard fruit, leafy greens, and vine-ripened field vegetables.',
